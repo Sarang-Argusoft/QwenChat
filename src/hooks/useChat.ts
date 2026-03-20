@@ -1,0 +1,111 @@
+import { useCallback, useRef } from 'react';
+import { useChatStore } from '@/store/chatStore';
+import * as db from '@/services/dbService';
+import * as llmService from '@/services/llmService';
+import type { Message } from '@/types';
+
+function makeId(): string {
+    return `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function useChat(conversationId: string) {
+    const {
+        messages,
+        setMessages,
+        appendMessage,
+        updateLastAssistantMessage,
+        isGenerating,
+        setIsGenerating,
+    } = useChatStore();
+
+    const abortControllerRef = useRef<AbortController | null>(null);
+
+    const loadMessages = useCallback(async () => {
+        if (!conversationId) return;
+        const msgs = await db.getMessages(conversationId);
+        setMessages(msgs);
+    }, [conversationId, setMessages]);
+
+    const sendMessage = useCallback(
+        async (text: string) => {
+            if (!conversationId || !text.trim() || isGenerating) return;
+
+            const userMsg: Message = {
+                id: makeId(),
+                conversationId,
+                role: 'user',
+                content: text.trim(),
+                createdAt: Date.now(),
+            };
+
+            // 1. Save user message to DB + show in UI immediately
+            await db.saveMessage(userMsg);
+            appendMessage(userMsg);
+
+            // 2. Add a streaming placeholder for the assistant
+            const assistantPlaceholder: Message = {
+                id: makeId(),
+                conversationId,
+                role: 'assistant',
+                content: '',
+                createdAt: Date.now(),
+                isStreaming: true,
+            };
+            appendMessage(assistantPlaceholder);
+            setIsGenerating(true);
+
+            // 3. Build context (last 20 messages, excluding the new user msg)
+            const history = await db.getRecentMessagesForContext(conversationId, 20);
+
+            // 4. Run inference
+            abortControllerRef.current = new AbortController();
+
+            llmService.generateResponse({
+                conversationHistory: history,
+                userMessage: text.trim(),
+                signal: abortControllerRef.current.signal,
+
+                onToken: (_token, fullText) => {
+                    // Update the streaming placeholder token-by-token
+                    updateLastAssistantMessage(fullText);
+                },
+
+                onComplete: async (fullText) => {
+                    setIsGenerating(false);
+                    const finalMsg: Message = {
+                        ...assistantPlaceholder,
+                        content: fullText,
+                        isStreaming: false,
+                    };
+                    // Replace placeholder with finalized message in store
+                    updateLastAssistantMessage(fullText);
+                    // Persist to DB
+                    // await db.saveMessage({ ...finalMsg, isStreaming: undefined });
+                    const { isStreaming: _isStreaming, ...msgToSave } = finalMsg;
+                    await db.saveMessage(msgToSave);
+
+                    // Auto-title the conversation on first exchange
+                    const allMsgs = await db.getMessages(conversationId, 2);
+                    if (allMsgs.length <= 2) {
+                        const title = text.slice(0, 40) + (text.length > 40 ? '…' : '');
+                        await db.updateConversation(conversationId, { title });
+                    }
+                },
+
+                onError: (err) => {
+                    setIsGenerating(false);
+                    updateLastAssistantMessage(`⚠️ Error: ${err.message}`);
+                    console.error('[useChat] generation error', err);
+                },
+            });
+        },
+        [conversationId, isGenerating, appendMessage, updateLastAssistantMessage, setIsGenerating]
+    );
+
+    const stopGeneration = useCallback(() => {
+        abortControllerRef.current?.abort();
+        setIsGenerating(false);
+    }, [setIsGenerating]);
+
+    return { messages, isGenerating, loadMessages, sendMessage, stopGeneration };
+}
