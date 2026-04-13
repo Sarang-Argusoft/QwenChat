@@ -3,38 +3,53 @@ import { useModelStore } from '@/store/modelStore';
 import * as downloadService from '@/services/downloadService';
 import * as llmService from '@/services/llmService';
 import * as db from '@/services/dbService';
+import { MODELS } from '@/constants/model';
 
 export function useModel() {
-    const { metadata, setStatus, setMetadata, setDownloadProgress } = useModelStore();
+    const {
+        metadata,
+        selectedModelId,
+        metadataMap,
+        setSelectedModel,
+        setStatus,
+        setMetadataForSelected,
+        setMetadata,
+        setDownloadProgress,
+    } = useModelStore();
 
-    // Called once on app start — syncs DB state into Zustand
+    // Derive the ModelConfig object for the currently selected model
+    const selectedConfig = MODELS.find((m) => m.id === selectedModelId)!;
+
+    // Called once on app start — syncs DB state into Zustand for all models
     const syncModelState = useCallback(async () => {
-        const saved = await db.getModelMetadata();
-        if (!saved) return;
+        for (const config of MODELS) {
+            const saved = await db.getModelMetadata(config.id);
+            if (!saved) continue;
 
-        // Verify file still actually exists
-        const fileExists = await downloadService.isModelDownloaded();
-        const status = fileExists ? saved.status : 'not_downloaded';
+            // Verify file still actually exists
+            const fileExists = await downloadService.isModelDownloaded(config);
+            const status = fileExists ? saved.status : 'not_downloaded';
 
-        setMetadata({
-            ...saved,
-            status: status === 'loading' || status === 'loaded' ? 'downloaded' : status,
-        });
+            setMetadata(config.id, {
+                ...saved,
+                status: status === 'loading' || status === 'loaded' ? 'downloaded' : status,
+            });
+        }
     }, [setMetadata]);
 
     const downloadModel = useCallback(async () => {
         setStatus('downloading');
         try {
-            const path = await downloadService.downloadModel((progress) => {
+            const path = await downloadService.downloadModel(selectedConfig, (progress) => {
                 setDownloadProgress(progress);
             });
-            setMetadata({ localPath: path, status: 'downloaded', downloadProgress: 100 });
+            setMetadataForSelected({ localPath: path, status: 'downloaded', downloadProgress: 100 });
         } catch (err) {
             setStatus('error');
             console.error('[useModel] download error', err);
             throw err;
         }
-    }, [setStatus, setMetadata, setDownloadProgress]);
+    }, [selectedConfig, setStatus, setMetadataForSelected, setDownloadProgress]);
 
     const loadModel = useCallback(async () => {
         const path = metadata.localPath;
@@ -44,25 +59,36 @@ export function useModel() {
         try {
             await llmService.loadModel(path);
             setStatus('loaded');
-            await db.updateModelMetadata({ status: 'loaded' });
+            await db.updateModelMetadata(selectedModelId, { status: 'loaded' });
         } catch (err) {
             setStatus('error');
             console.error('[useModel] load error', err);
             throw err;
         }
-    }, [metadata.localPath, setStatus]);
+    }, [metadata.localPath, selectedModelId, setStatus]);
 
     const unloadModel = useCallback(async () => {
         await llmService.unloadModel();
         setStatus('downloaded');
-        await db.updateModelMetadata({ status: 'downloaded' });
-    }, [setStatus]);
+        await db.updateModelMetadata(selectedModelId, { status: 'downloaded' });
+    }, [selectedModelId, setStatus]);
 
     const deleteModel = useCallback(async () => {
         await llmService.unloadModel();
-        await downloadService.deleteModel();
-        setMetadata({ localPath: null, status: 'not_downloaded', downloadProgress: 0 });
-    }, [setMetadata]);
+        await downloadService.deleteModel(selectedConfig);
+        setMetadataForSelected({ localPath: null, status: 'not_downloaded', downloadProgress: 0 });
+    }, [selectedConfig, setMetadataForSelected]);
 
-    return { metadata, syncModelState, downloadModel, loadModel, unloadModel, deleteModel };
+    return {
+        metadata,
+        metadataMap,
+        selectedModelId,
+        selectedConfig,
+        setSelectedModel,
+        syncModelState,
+        downloadModel,
+        loadModel,
+        unloadModel,
+        deleteModel,
+    };
 }

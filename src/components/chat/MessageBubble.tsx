@@ -1,5 +1,7 @@
 import React, { memo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ToastAndroid } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Ionicons } from '@expo/vector-icons';
 import type { Message } from '@/types';
 
 interface Props {
@@ -9,6 +11,11 @@ interface Props {
 const MessageBubble = memo(({ message }: Props) => {
     const isUser = message.role === 'user';
 
+    const handleCopy = async () => {
+        await Clipboard.setStringAsync(message.content);
+        ToastAndroid.show('Copied to clipboard', ToastAndroid.SHORT);
+    };
+
     return (
         <View style={[styles.row, isUser ? styles.rowUser : styles.rowAssistant]}>
             {!isUser && (
@@ -16,23 +23,32 @@ const MessageBubble = memo(({ message }: Props) => {
                     <Text style={styles.avatarText}>Q</Text>
                 </View>
             )}
-            <View
+            <TouchableOpacity
                 style={[
                     styles.bubble,
                     isUser ? styles.userBubble : styles.assistantBubble,
                 ]}
+                onLongPress={handleCopy}
+                activeOpacity={0.8}
             >
                 <Text style={[styles.text, isUser ? styles.userText : styles.assistantText]}>
                     {message.content}
                     {message.isStreaming && <Text style={styles.cursor}>▌</Text>}
                 </Text>
-                <Text style={styles.time}>
-                    {new Date(message.createdAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                    })}
-                </Text>
-            </View>
+                <View style={styles.footer}>
+                    <Text style={styles.time}>
+                        {new Date(message.createdAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                        })}
+                    </Text>
+                    {!message.isStreaming && (
+                        <TouchableOpacity onPress={handleCopy} style={styles.copyBtn}>
+                            <Ionicons name="copy-outline" size={12} color="#64748b" />
+                        </TouchableOpacity>
+                    )}
+                </View>
+            </TouchableOpacity>
         </View>
     );
 });
@@ -76,5 +92,12 @@ const styles = StyleSheet.create({
     userText: { color: '#fff' },
     assistantText: { color: '#e2e8f0' },
     cursor: { color: '#60a5fa' },
-    time: { fontSize: 10, color: '#64748b', textAlign: 'right', marginTop: 2 },
+    footer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 2,
+    },
+    time: { fontSize: 10, color: '#64748b' },
+    copyBtn: { padding: 2, marginLeft: 6 },
 });

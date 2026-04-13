@@ -1,25 +1,25 @@
 import * as FileSystem from 'expo-file-system/legacy';
-// import * as FileSystem from 'expo-file-system';
-import { MODEL_CONFIG } from '@/constants/model';
+import { ModelConfig } from '@/constants/model';
 import { updateModelMetadata } from './dbService';
 import { useModelStore } from '@/store/modelStore';
 
-export function getModelLocalPath(): string {
+export function getModelLocalPath(config: ModelConfig): string {
     // App's private document directory — persists across app restarts,
     // not visible to other apps, not cleared by Android's "Clear Cache"
-    return `${FileSystem.documentDirectory}models/${MODEL_CONFIG.filename}`;
+    return `${FileSystem.documentDirectory}models/${config.filename}`;
 }
 
-export async function isModelDownloaded(): Promise<boolean> {
-    const path = getModelLocalPath();
+export async function isModelDownloaded(config: ModelConfig): Promise<boolean> {
+    const path = getModelLocalPath(config);
     const info = await FileSystem.getInfoAsync(path);
     return info.exists && (info.size ?? 0) > 100_000_000; // > 100MB sanity check
 }
 
 export async function downloadModel(
+    config: ModelConfig,
     onProgress: (progress: number) => void
 ): Promise<string> {
-    const localPath = getModelLocalPath();
+    const localPath = getModelLocalPath(config);
 
     // Ensure directory exists
     const dir = `${FileSystem.documentDirectory}models/`;
@@ -35,7 +35,7 @@ export async function downloadModel(
     }
 
     const downloadResumable = FileSystem.createDownloadResumable(
-        MODEL_CONFIG.downloadUrl,
+        config.downloadUrl,
         localPath,
         {},
         (downloadProgress) => {
@@ -55,13 +55,13 @@ export async function downloadModel(
     }
 
     // Persist to DB
-    await updateModelMetadata({ localPath, status: 'downloaded', downloadProgress: 100 });
+    await updateModelMetadata(config.id, { localPath, status: 'downloaded', downloadProgress: 100 });
 
     return localPath;
 }
 
-export async function deleteModel(): Promise<void> {
-    const path = getModelLocalPath();
+export async function deleteModel(config: ModelConfig): Promise<void> {
+    const path = getModelLocalPath(config);
     await FileSystem.deleteAsync(path, { idempotent: true });
-    await updateModelMetadata({ localPath: null, status: 'not_downloaded', downloadProgress: 0 });
+    await updateModelMetadata(config.id, { localPath: null, status: 'not_downloaded', downloadProgress: 0 });
 }

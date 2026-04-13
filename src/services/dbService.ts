@@ -6,7 +6,7 @@ import {
   CREATE_MESSAGES_INDEX,
 } from '@/db/schema';
 import type { Conversation, Message, ModelMetadata, ModelStatus } from '@/types';
-import { MODEL_CONFIG } from '@/constants/model';
+import { MODELS } from '@/constants/model';
 
 // --- Singleton DB connection ---
 let _db: SQLite.SQLiteDatabase | null = null;
@@ -28,20 +28,22 @@ export async function initDb(): Promise<void> {
     ${CREATE_MODEL_METADATA_TABLE}
     ${CREATE_MESSAGES_INDEX}
   `);
-  // Seed default model metadata row if not exists
-  await db.runAsync(
-    `INSERT OR IGNORE INTO model_metadata
-      (id, name, filename, local_path, size_bytes, status, download_progress, context_length, updated_at)
-     VALUES (?, ?, ?, NULL, ?, 'not_downloaded', 0, ?, ?)`,
-    [
-      MODEL_CONFIG.id,
-      MODEL_CONFIG.name,
-      MODEL_CONFIG.filename,
-      MODEL_CONFIG.sizeBytes,
-      MODEL_CONFIG.contextLength,
-      Date.now(),
-    ]
-  );
+  // Seed all model metadata rows if not already present
+  for (const cfg of MODELS) {
+    await db.runAsync(
+      `INSERT OR IGNORE INTO model_metadata
+        (id, name, filename, local_path, size_bytes, status, download_progress, context_length, updated_at)
+       VALUES (?, ?, ?, NULL, ?, 'not_downloaded', 0, ?, ?)`,
+      [
+        cfg.id,
+        cfg.name,
+        cfg.filename,
+        cfg.sizeBytes,
+        cfg.contextLength,
+        Date.now(),
+      ]
+    );
+  }
 }
 
 // ─────────────────────────────────────────────────
@@ -164,12 +166,12 @@ export async function deleteAllMessages(conversationId: string): Promise<void> {
 // MODEL METADATA
 // ─────────────────────────────────────────────────
 
-export async function getModelMetadata(): Promise<ModelMetadata | null> {
+export async function getModelMetadata(modelId: string): Promise<ModelMetadata | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<{
     id: string; name: string; filename: string; local_path: string | null;
     size_bytes: number; status: string; download_progress: number; context_length: number;
-  }>(`SELECT * FROM model_metadata WHERE id = ?`, [MODEL_CONFIG.id]);
+  }>(`SELECT * FROM model_metadata WHERE id = ?`, [modelId]);
   if (!row) return null;
   return {
     id: row.id,
@@ -184,6 +186,7 @@ export async function getModelMetadata(): Promise<ModelMetadata | null> {
 }
 
 export async function updateModelMetadata(
+  modelId: string,
   updates: Partial<Omit<ModelMetadata, 'id'>>
 ): Promise<void> {
   const db = await getDb();
@@ -202,7 +205,7 @@ export async function updateModelMetadata(
       values.push(value as string | number | null);
     }
   }
-  values.push(MODEL_CONFIG.id);
+  values.push(modelId);
   await db.runAsync(
     `UPDATE model_metadata SET ${sets.join(', ')} WHERE id = ?`,
     values

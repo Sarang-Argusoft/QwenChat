@@ -14,6 +14,7 @@ import { useConversations } from '@/hooks/useConversations';
 import MessageList from '@/components/chat/MessageList';
 import ChatInput from '@/components/chat/ChatInput';
 import { Ionicons } from '@expo/vector-icons';
+import { useChatStore } from '@/store/chatStore';
 
 export default function ChatScreen({ route, navigation }: ChatScreenProps) {
     const { conversationId } = route.params;
@@ -21,6 +22,7 @@ export default function ChatScreen({ route, navigation }: ChatScreenProps) {
         useChat(conversationId);
     const modelStatus = useModelStore((s) => s.metadata.status);
     const { conversations } = useConversations();
+
 
     useEffect(() => {
         const conv = conversations.find((c) => c.id === conversationId);
@@ -34,6 +36,28 @@ export default function ChatScreen({ route, navigation }: ChatScreenProps) {
     }, [conversationId, loadMessages]);
 
     const isModelReady = modelStatus === 'loaded';
+    const memoryEnabled = useChatStore((s) => s.memoryEnabled);
+    const toggleMemory = useChatStore((s) => s.toggleMemory);
+
+    useEffect(() => {
+        navigation.setOptions({
+            headerRight: () => (
+                <TouchableOpacity
+                    onPress={toggleMemory}
+                    style={{ marginRight: 12, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                >
+                    <Ionicons
+                        name={memoryEnabled ? 'bookmark' : 'bookmark-outline'}
+                        size={20}
+                        color={memoryEnabled ? '#3b82f6' : '#64748b'}
+                    />
+                    <Text style={{ color: memoryEnabled ? '#3b82f6' : '#64748b', fontSize: 12, fontWeight: '600' }}>
+                        {memoryEnabled ? 'Memory' : 'No Memory'}
+                    </Text>
+                </TouchableOpacity>
+            ),
+        });
+    }, [memoryEnabled, toggleMemory, navigation]);
 
     return (
         <KeyboardAvoidingView

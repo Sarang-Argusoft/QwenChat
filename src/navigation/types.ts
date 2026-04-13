@@ -1,9 +1,14 @@
-import type { DrawerScreenProps } from '@react-navigation/drawer';
+import type { StackScreenProps } from '@react-navigation/stack';
 
-export type DrawerParamList = {
-    Chat: { conversationId: string };
-    ModelSetup: undefined;
+export type RootStackParamList = {
+  Conversations: undefined;
+  Chat: { conversationId: string };
+  ModelSetup: undefined;
 };
 
-export type ChatScreenProps = DrawerScreenProps<DrawerParamList, 'Chat'>;
-export type ModelSetupScreenProps = DrawerScreenProps<DrawerParamList, 'ModelSetup'>;
+// Keep DrawerParamList as alias for backward compatibility
+export type DrawerParamList = RootStackParamList;
+
+export type ConversationsScreenProps = StackScreenProps<RootStackParamList, 'Conversations'>;
+export type ChatScreenProps = StackScreenProps<RootStackParamList, 'Chat'>;
+export type ModelSetupScreenProps = StackScreenProps<RootStackParamList, 'ModelSetup'>;

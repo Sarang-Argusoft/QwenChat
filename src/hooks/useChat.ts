@@ -16,6 +16,8 @@ export function useChat(conversationId: string) {
         updateLastAssistantMessage,
         isGenerating,
         setIsGenerating,
+        memoryEnabled,             
+
     } = useChatStore();
 
     const abortControllerRef = useRef<AbortController | null>(null);
@@ -55,7 +57,10 @@ export function useChat(conversationId: string) {
             setIsGenerating(true);
 
             // 3. Build context (last 20 messages, excluding the new user msg)
-            const history = await db.getRecentMessagesForContext(conversationId, 20);
+            // const history = await db.getRecentMessagesForContext(conversationId, 20);
+            const history = memoryEnabled
+                ? await db.getRecentMessagesForContext(conversationId, 20)
+                : [];
 
             // 4. Run inference
             abortControllerRef.current = new AbortController();

@@ -2,6 +2,7 @@
   "expo": {
     "name": "QwenChat",
     "slug": "QwenChat",
+    "scheme": "QwenChat",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -18,7 +19,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.yourname.qwenchat",
+      "package": "com.offlinellm",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

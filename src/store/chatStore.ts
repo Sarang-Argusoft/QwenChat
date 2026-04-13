@@ -6,7 +6,8 @@ interface ChatState {
     conversations: Conversation[];
     messages: Message[];
     isGenerating: boolean;
-    streamingContent: string; // partial token buffer during streaming
+    streamingContent: string;
+    memoryEnabled: boolean;  // partial token buffer during streaming
 
     // Actions
     setActiveConversation: (id: string) => void;
@@ -18,14 +19,18 @@ interface ChatState {
     updateLastAssistantMessage: (content: string) => void;
     setIsGenerating: (val: boolean) => void;
     setStreamingContent: (val: string) => void;
+    toggleMemory: () => void;      // ← ADD
+
 }
 
-export const useChatStore = create<ChatState>((set) => ({
+export const useChatStore = create<ChatState>()((set) => ({
     activeConversationId: null,
     conversations: [],
     messages: [],
     isGenerating: false,
     streamingContent: '',
+    memoryEnabled: true,           // ← ADD
+
 
     setActiveConversation: (id) => set({ activeConversationId: id }),
     setConversations: (list) => set({ conversations: list }),
@@ -53,4 +58,6 @@ export const useChatStore = create<ChatState>((set) => ({
 
     setIsGenerating: (val) => set({ isGenerating: val }),
     setStreamingContent: (val) => set({ streamingContent: val }),
+    toggleMemory: () => set((s) => ({ memoryEnabled: !s.memoryEnabled })), // ← ADD
+
 }));

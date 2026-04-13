@@ -11,7 +11,7 @@ module.exports = function (api) {
           alias: { '@': './src' },
         },
       ],
-      'react-native-reanimated/plugin', // Must be last
+      // 'react-native-reanimated/plugin', // Must be last
     ],
   };
 };

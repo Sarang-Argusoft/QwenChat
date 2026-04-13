@@ -3,6 +3,7 @@ import { initLlama, LlamaContext } from 'llama.rn';
 import { MODEL_CONFIG, SYSTEM_PROMPT } from '@/constants/model';
 import { useModelStore } from '@/store/modelStore';
 
+
 let _context: LlamaContext | null = null;
 
 export async function loadModel(modelPath: string): Promise<void> {
@@ -19,9 +20,9 @@ export async function loadModel(modelPath: string): Promise<void> {
             model: modelPath,
             use_mlock: false,
             use_mmap: true,
-            n_ctx: 512,
-            n_threads: 2,
-            n_batch: 128,
+            n_ctx: 4096,
+            n_threads: 6,
+            n_batch: 512,
             n_gpu_layers: 0,
         });
         console.log('[llmService] Model loaded successfully');
