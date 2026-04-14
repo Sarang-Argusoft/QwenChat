@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect } from 'react';
 import {
     View,
     Text,
@@ -15,7 +15,7 @@ import MessageList from '@/components/chat/MessageList';
 import ChatInput from '@/components/chat/ChatInput';
 import { Ionicons } from '@expo/vector-icons';
 import { useChatStore } from '@/store/chatStore';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHeaderHeight } from '@react-navigation/elements';
 
 export default function ChatScreen({ route, navigation }: ChatScreenProps) {
     const { conversationId } = route.params;
@@ -39,7 +39,7 @@ export default function ChatScreen({ route, navigation }: ChatScreenProps) {
     const isModelReady = modelStatus === 'loaded';
     const memoryEnabled = useChatStore((s) => s.memoryEnabled);
     const toggleMemory = useChatStore((s) => s.toggleMemory);
-    const insets = useSafeAreaInsets();
+    const headerHeight = useHeaderHeight();
 
     useEffect(() => {
         navigation.setOptions({
@@ -64,8 +64,8 @@ export default function ChatScreen({ route, navigation }: ChatScreenProps) {
     return (
         <KeyboardAvoidingView
             style={styles.container}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={headerHeight}
         >
             {/* Model not loaded warning */}
             {!isModelReady && (
