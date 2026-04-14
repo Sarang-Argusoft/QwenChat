@@ -6,7 +6,7 @@ import {
   CREATE_MESSAGES_INDEX,
 } from '@/db/schema';
 import type { Conversation, Message, ModelMetadata, ModelStatus } from '@/types';
-import { MODELS } from '@/constants/model';
+import { AVAILABLE_MODELS, type ModelId } from '@/constants/model';
 
 // --- Singleton DB connection ---
 let _db: SQLite.SQLiteDatabase | null = null;
@@ -28,18 +28,17 @@ export async function initDb(): Promise<void> {
     ${CREATE_MODEL_METADATA_TABLE}
     ${CREATE_MESSAGES_INDEX}
   `);
-  // Seed all model metadata rows if not already present
-  for (const cfg of MODELS) {
+  for (const model of AVAILABLE_MODELS) {
     await db.runAsync(
       `INSERT OR IGNORE INTO model_metadata
         (id, name, filename, local_path, size_bytes, status, download_progress, context_length, updated_at)
        VALUES (?, ?, ?, NULL, ?, 'not_downloaded', 0, ?, ?)`,
       [
-        cfg.id,
-        cfg.name,
-        cfg.filename,
-        cfg.sizeBytes,
-        cfg.contextLength,
+        model.id,
+        model.name,
+        model.filename,
+        model.sizeBytes,
+        model.contextLength,
         Date.now(),
       ]
     );
@@ -166,7 +165,7 @@ export async function deleteAllMessages(conversationId: string): Promise<void> {
 // MODEL METADATA
 // ─────────────────────────────────────────────────
 
-export async function getModelMetadata(modelId: string): Promise<ModelMetadata | null> {
+export async function getModelMetadata(modelId: ModelId): Promise<ModelMetadata | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<{
     id: string; name: string; filename: string; local_path: string | null;
@@ -186,7 +185,7 @@ export async function getModelMetadata(modelId: string): Promise<ModelMetadata |
 }
 
 export async function updateModelMetadata(
-  modelId: string,
+  modelId: ModelId,
   updates: Partial<Omit<ModelMetadata, 'id'>>
 ): Promise<void> {
   const db = await getDb();
@@ -210,4 +209,20 @@ export async function updateModelMetadata(
     `UPDATE model_metadata SET ${sets.join(', ')} WHERE id = ?`,
     values
   );
+}
+
+export async function clearLoadedModelStatuses(exceptModelId?: ModelId): Promise<void> {
+  const db = await getDb();
+  const values: Array<string | number> = [Date.now()];
+  let query =
+    `UPDATE model_metadata
+     SET status = 'downloaded', updated_at = ?
+     WHERE status = 'loaded'`;
+
+  if (exceptModelId) {
+    query += ` AND id != ?`;
+    values.push(exceptModelId);
+  }
+
+  await db.runAsync(query, values);
 }

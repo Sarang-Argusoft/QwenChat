@@ -20,6 +20,7 @@
     },
     "android": {
       "package": "com.offlinellm",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -40,7 +41,8 @@
             "extraMavenRepos": [],
             "minSdkVersion": 26,
             "compileSdkVersion": 36,
-            "targetSdkVersion": 36
+            "targetSdkVersion": 36,
+            "kotlinVersion": "1.9.24"
           }
         }
       ]

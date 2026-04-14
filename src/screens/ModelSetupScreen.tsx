@@ -4,9 +4,10 @@ import {
     ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import * as Device from 'expo-device';
+import DeviceInfo from 'react-native-device-info';
 import { Ionicons } from '@expo/vector-icons';
 import { useModel } from '@/hooks/useModel';
-import { MODEL_CONFIG, MIN_RAM_BYTES } from '@/constants/model';
+import { AVAILABLE_MODELS, getModelConfig } from '@/constants/model';
 
 function formatBytes(bytes: number): string {
     if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
@@ -35,11 +36,23 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function ModelSetupScreen() {
-    const { metadata, syncModelState, downloadModel, loadModel, unloadModel, deleteModel } =
+    const {
+        activeModelId,
+        metadata,
+        syncModelState,
+        selectModel,
+        downloadModel,
+        loadModel,
+        unloadModel,
+        deleteModel,
+    } =
         useModel();
     const [totalRam, setTotalRam] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
+    const modelConfig = getModelConfig(activeModelId);
+    const displaySizeBytes = metadata.sizeBytes || modelConfig.sizeBytes;
 
     // useEffect(() => {
     //     syncModelState();
@@ -57,10 +70,10 @@ export default function ModelSetupScreen() {
             }
         };
         init();
-        Device.getMaxMemoryAsync().then(setTotalRam).catch(() => null);
+        DeviceInfo.getTotalMemory().then(setTotalRam).catch(() => null);
     }, [syncModelState]);
 
-    const ramOk = totalRam !== null ? totalRam >= MIN_RAM_BYTES : null;
+    const ramOk = totalRam !== null ? totalRam >= modelConfig.minRamBytes : null;
 
     const handleDownload = async () => {
         setError(null);
@@ -105,22 +118,83 @@ export default function ModelSetupScreen() {
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
             {/* Model Info Card */}
             <View style={styles.card}>
+                <Text style={styles.sectionTitle}>Choose a Model</Text>
+                <TouchableOpacity
+                    style={styles.dropdownTrigger}
+                    onPress={() => setIsModelDropdownOpen((open) => !open)}
+                    disabled={loading}
+                >
+                    <View style={styles.dropdownTriggerText}>
+                        <Text style={styles.dropdownLabel}>Selected Model</Text>
+                        <Text style={styles.dropdownValue}>{modelConfig.shortName}</Text>
+                    </View>
+                    <Ionicons
+                        name={isModelDropdownOpen ? 'chevron-up-outline' : 'chevron-down-outline'}
+                        size={18}
+                        color="#cbd5e1"
+                    />
+                </TouchableOpacity>
+
+                {isModelDropdownOpen && (
+                    <View style={styles.dropdownMenu}>
+                        {AVAILABLE_MODELS.map((model) => {
+                            const selected = model.id === activeModelId;
+                            return (
+                                <TouchableOpacity
+                                    key={model.id}
+                                    style={[styles.dropdownOption, selected && styles.dropdownOptionSelected]}
+                                    onPress={async () => {
+                                        setError(null);
+                                        setLoading(true);
+                                        try {
+                                            await selectModel(model.id);
+                                            setIsModelDropdownOpen(false);
+                                        } catch (e: any) {
+                                            setError(e.message ?? 'Failed to switch model');
+                                        } finally {
+                                            setLoading(false);
+                                        }
+                                    }}
+                                    disabled={loading}
+                                >
+                                    <View style={styles.dropdownOptionText}>
+                                        <Text
+                                            style={[
+                                                styles.dropdownOptionTitle,
+                                                selected && styles.dropdownOptionTitleSelected,
+                                            ]}
+                                        >
+                                            {model.shortName}
+                                        </Text>
+                                        <Text style={styles.dropdownOptionMeta}>
+                                            {formatBytes(model.id === activeModelId ? displaySizeBytes : model.sizeBytes)}
+                                        </Text>
+                                    </View>
+                                    {selected && (
+                                        <Ionicons name="checkmark-circle" size={18} color="#3b82f6" />
+                                    )}
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                )}
+
                 <View style={styles.cardHeader}>
-                    <Text style={styles.cardTitle}>{MODEL_CONFIG.name}</Text>
+                    <Text style={styles.cardTitle}>{modelConfig.name}</Text>
                     <StatusBadge status={metadata.status} />
                 </View>
 
                 <View style={styles.infoRow}>
                     <Ionicons name="server-outline" size={16} color="#64748b" />
-                    <Text style={styles.infoText}>Size: {formatBytes(MODEL_CONFIG.sizeBytes)}</Text>
+                    <Text style={styles.infoText}>Size: {formatBytes(displaySizeBytes)}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Ionicons name="layers-outline" size={16} color="#64748b" />
-                    <Text style={styles.infoText}>Context: {MODEL_CONFIG.contextLength} tokens</Text>
+                    <Text style={styles.infoText}>Context: {modelConfig.contextLength} tokens</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Ionicons name="hardware-chip-outline" size={16} color="#64748b" />
-                    <Text style={styles.infoText}>Format: GGUF Q4_K_M (4-bit quantized)</Text>
+                    <Text style={styles.infoText}>Format: {modelConfig.formatLabel}</Text>
                 </View>
             </View>
 
@@ -136,13 +210,19 @@ export default function ModelSetupScreen() {
                     <Text style={styles.infoText}>
                         Total RAM:{' '}
                         {totalRam !== null ? formatBytes(totalRam) : 'Checking...'}{' '}
-                        {ramOk === false && '(Low — model may be slow)'}
+                        {ramOk === false && `(Low for ${modelConfig.shortName} — try Qwen or a smaller quantization)`}
                     </Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Ionicons name="phone-portrait-outline" size={16} color="#64748b" />
                     <Text style={styles.infoText}>
                         {Device.modelName ?? 'Android device'}
+                    </Text>
+                </View>
+                <View style={styles.infoRow}>
+                    <Ionicons name="speedometer-outline" size={16} color="#64748b" />
+                    <Text style={styles.infoText}>
+                        Recommended RAM for {modelConfig.shortName}: {formatBytes(modelConfig.minRamBytes)}
                     </Text>
                 </View>
             </View>
@@ -181,7 +261,7 @@ export default function ModelSetupScreen() {
                         ) : (
                             <Ionicons name="cloud-download-outline" size={20} color="#fff" />
                         )}
-                        <Text style={styles.btnText}>Download Model (~1.1 GB)</Text>
+                        <Text style={styles.btnText}>Download Model (~{formatBytes(displaySizeBytes)})</Text>
                     </TouchableOpacity>
                 )}
 
@@ -249,6 +329,61 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
+    },
+    dropdownTrigger: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#0f172a',
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        borderWidth: 1,
+        borderColor: '#334155',
+        marginBottom: 4,
+    },
+    dropdownTriggerText: { gap: 2 },
+    dropdownLabel: {
+        color: '#64748b',
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    dropdownValue: {
+        color: '#f8fafc',
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    dropdownMenu: {
+        backgroundColor: '#0f172a',
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#334155',
+        overflow: 'hidden',
+    },
+    dropdownOption: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: '#1e293b',
+    },
+    dropdownOptionSelected: {
+        backgroundColor: '#13233d',
+    },
+    dropdownOptionText: { gap: 2 },
+    dropdownOptionTitle: {
+        color: '#cbd5e1',
+        fontSize: 14,
+        fontWeight: '700',
+    },
+    dropdownOptionTitleSelected: {
+        color: '#f8fafc',
+    },
+    dropdownOptionMeta: {
+        color: '#64748b',
+        fontSize: 12,
     },
     cardTitle: { color: '#f1f5f9', fontSize: 17, fontWeight: '700' },
     badge: {

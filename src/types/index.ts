@@ -1,3 +1,5 @@
+import type { ModelId } from '@/constants/model';
+
 export type MessageRole = 'user' | 'assistant' | 'system';
 
 export interface Message {
@@ -34,4 +36,9 @@ export interface ModelMetadata {
     status: ModelStatus;
     downloadProgress: number; // 0–100
     contextLength: number;
+}
+
+export interface ActiveModelState {
+    activeModelId: ModelId;
+    metadata: ModelMetadata;
 }

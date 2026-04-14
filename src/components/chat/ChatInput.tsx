@@ -4,6 +4,9 @@ import {
     StyleSheet, ActivityIndicator, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useModelStore } from '@/store/modelStore';
+import { getModelConfig } from '@/constants/model';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface Props {
     onSend: (text: string) => void;
@@ -14,6 +17,9 @@ interface Props {
 
 export default function ChatInput({ onSend, onStop, isGenerating, disabled }: Props) {
     const [text, setText] = useState('');
+    const activeModelId = useModelStore((s) => s.activeModelId);
+    const modelName = getModelConfig(activeModelId).shortName;
+    const insets = useSafeAreaInsets();
 
     const handleSend = useCallback(() => {
         if (!text.trim()) return;
@@ -22,12 +28,12 @@ export default function ChatInput({ onSend, onStop, isGenerating, disabled }: Pr
     }, [text, onSend]);
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 10) }]}>
             <TextInput
                 style={styles.input}
                 value={text}
                 onChangeText={setText}
-                placeholder="Message Qwen..."
+                placeholder={`Message ${modelName}...`}
                 placeholderTextColor="#64748b"
                 multiline
                 maxLength={2000}
@@ -56,7 +62,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'flex-end',
         paddingHorizontal: 12,
-        paddingVertical: 10,
+        paddingTop: 10,
         backgroundColor: '#0f172a',
         borderTopWidth: 1,
         borderTopColor: '#1e293b',

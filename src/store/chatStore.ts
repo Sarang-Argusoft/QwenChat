@@ -23,7 +23,7 @@ interface ChatState {
 
 }
 
-export const useChatStore = create<ChatState>()((set) => ({
+export const useChatStore = create<ChatState>((set) => ({
     activeConversationId: null,
     conversations: [],
     messages: [],

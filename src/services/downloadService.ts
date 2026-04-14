@@ -1,25 +1,50 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { ModelConfig } from '@/constants/model';
+// import * as FileSystem from 'expo-file-system';
+import { getModelConfig, type ModelId } from '@/constants/model';
 import { updateModelMetadata } from './dbService';
 import { useModelStore } from '@/store/modelStore';
 
-export function getModelLocalPath(config: ModelConfig): string {
+export function getModelLocalPath(modelId: ModelId): string {
+    const model = getModelConfig(modelId);
     // App's private document directory — persists across app restarts,
     // not visible to other apps, not cleared by Android's "Clear Cache"
-    return `${FileSystem.documentDirectory}models/${config.filename}`;
+    return `${FileSystem.documentDirectory}models/${model.filename}`;
 }
 
-export async function isModelDownloaded(config: ModelConfig): Promise<boolean> {
-    const path = getModelLocalPath(config);
+export async function isModelDownloaded(modelId: ModelId): Promise<boolean> {
+    const path = getModelLocalPath(modelId);
     const info = await FileSystem.getInfoAsync(path);
     return info.exists && (info.size ?? 0) > 100_000_000; // > 100MB sanity check
 }
 
+export async function getDownloadedModelSize(modelId: ModelId): Promise<number | null> {
+    const path = getModelLocalPath(modelId);
+    const info = await FileSystem.getInfoAsync(path);
+    if (!info.exists || !info.size) return null;
+    return info.size;
+}
+
+export async function getRemoteModelSize(modelId: ModelId): Promise<number | null> {
+    const model = getModelConfig(modelId);
+
+    try {
+        const response = await fetch(model.downloadUrl, { method: 'HEAD' });
+        const contentLength = response.headers.get('content-length');
+        if (!contentLength) return null;
+
+        const size = Number(contentLength);
+        return Number.isFinite(size) && size > 0 ? size : null;
+    } catch {
+        return null;
+    }
+}
+
 export async function downloadModel(
-    config: ModelConfig,
+    modelId: ModelId,
     onProgress: (progress: number) => void
 ): Promise<string> {
-    const localPath = getModelLocalPath(config);
+    const model = getModelConfig(modelId);
+    const localPath = getModelLocalPath(modelId);
 
     // Ensure directory exists
     const dir = `${FileSystem.documentDirectory}models/`;
@@ -35,7 +60,7 @@ export async function downloadModel(
     }
 
     const downloadResumable = FileSystem.createDownloadResumable(
-        config.downloadUrl,
+        model.downloadUrl,
         localPath,
         {},
         (downloadProgress) => {
@@ -54,14 +79,21 @@ export async function downloadModel(
         throw new Error(`Download failed: HTTP ${result?.status}`);
     }
 
+    const actualSize = await getDownloadedModelSize(modelId);
+
     // Persist to DB
-    await updateModelMetadata(config.id, { localPath, status: 'downloaded', downloadProgress: 100 });
+    await updateModelMetadata(modelId, {
+        localPath,
+        sizeBytes: actualSize ?? model.sizeBytes,
+        status: 'downloaded',
+        downloadProgress: 100,
+    });
 
     return localPath;
 }
 
-export async function deleteModel(config: ModelConfig): Promise<void> {
-    const path = getModelLocalPath(config);
+export async function deleteModel(modelId: ModelId): Promise<void> {
+    const path = getModelLocalPath(modelId);
     await FileSystem.deleteAsync(path, { idempotent: true });
-    await updateModelMetadata(config.id, { localPath: null, status: 'not_downloaded', downloadProgress: 0 });
+    await updateModelMetadata(modelId, { localPath: null, status: 'not_downloaded', downloadProgress: 0 });
 }

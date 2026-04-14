@@ -19,6 +19,7 @@ export default function MessageList({ messages }: Props) {
     return (
         <FlatList
             ref={flatListRef}
+            style={styles.container}
             data={messages}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => <MessageBubble message={item} />}
@@ -32,5 +33,6 @@ export default function MessageList({ messages }: Props) {
 }
 
 const styles = StyleSheet.create({
-    list: { paddingTop: 12 },
-}); 
+    container: { flex: 1 },
+    list: { paddingTop: 12, paddingBottom: 8 },
+});
