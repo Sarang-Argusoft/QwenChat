@@ -5,6 +5,9 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
+    "android:clean-safe": "rm -rf android/app/build android/app/.cxx android/.cxx",
+    "android:assemble": "cd android && ./gradlew app:assembleDebug",
+    "android:rebuild": "npm run android:clean-safe && npm run android:assemble",
     "ios": "expo run:ios",
     "web": "expo start --web",
     "patch-gradle": "echo 'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.13-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists' > android/gradle/wrapper/gradle-wrapper.properties",
@@ -23,7 +26,7 @@
     "expo-file-system": "~55.0.11",
     "expo-sqlite": "~55.0.11",
     "expo-status-bar": "~55.0.4",
-    "llama.rn": "^0.12.0-rc.6",
+    "llama.rn": "^0.12.0-rc.8",
     "react": "19.2.0",
     "react-native": "0.83.2",
     "react-native-device-info": "^15.0.2",
